@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PageCue</title>
+  <link rel="icon" href="pagecue.svg">
+  <link rel="stylesheet" href="options.css">
+  <script src="settings.js" defer></script>
+  <script src="options.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="brand">
+      <img src="pagecue.svg" width="46" height="46" alt="">
+      <h1>PageCue</h1>
+    </header>
+    <section class="panel" aria-labelledby="settings-title">
+      <div class="heading">
+        <h2 id="settings-title">Website and rule settings</h2>
+        <button class="primary add" id="add-website" type="button" hidden>Add website</button>
+      </div>
+      <p id="welcome" hidden>Choose a page you visit often. PageCue checks it on your schedule and alerts you when a rule matches.</p>
+      <div id="site-controls" hidden>
+        <div class="control-row">
+          <label>Website <select id="website-picker"></select></label>
+          <div class="actions">
+            <button id="edit-website" type="button" disabled>Edit website</button>
+            <button id="delete-website" class="danger" type="button" disabled>Delete website</button>
+          </div>
+        </div>
+        <p id="schedule"></p>
+      </div>
+      <h3 id="editor-title" hidden>New website</h3>
+      <form id="editor" aria-labelledby="editor-title" hidden>
+        <label>Website name <input id="website-name" type="text" placeholder="Delivery dashboard"></label>
+        <label>Website URL <input id="url" type="url" required placeholder="https://example.org/"></label>
+        <fieldset class="interval">
+          <legend>Check interval</legend>
+          <label>Minutes <input id="interval-minutes" type="number" min="0" step="1" value="5"></label>
+          <label>Seconds <input id="interval-seconds" type="number" min="0" max="59" step="1" value="0"></label>
+        </fieldset>
+        <div class="actions">
+          <button id="save" class="primary" type="submit">Save website</button>
+          <button id="cancel-site" type="button" hidden>Cancel</button>
+        </div>
+      </form>
+      <p id="status" role="status"></p>
+      <p id="rule-placeholder" hidden>Save the website to add rules for it.</p>
+      <section id="rule-panel" aria-labelledby="rule-title" hidden>
+        <div class="heading">
+          <h3 id="rule-title"></h3>
+          <button class="add" id="add-rule" type="button">Add rule</button>
+        </div>
+        <div id="rules"></div>
+      </section>
+    </section>
+    <section class="panel" id="testing" aria-labelledby="testing-title" hidden>
+      <h2 id="testing-title">Testing</h2>
+      <div class="control-row">
+        <label>Website to test <select id="test-website" disabled></select></label>
+        <button class="primary" id="check-site" type="button" disabled>Check selected website now</button>
+      </div>
+      <div class="result">
+        <h3>Latest check result</h3>
+        <p id="check-status" role="status"></p>
+      </div>
+    </section>
+  </main>
+  <template id="rule-template">
+    <div class="rule">
+      <div class="rule-summary" data-rule-summary hidden>
+        <div><strong data-rule-title></strong><div data-rule-description></div></div>
+        <div class="rule-summary-controls">
+          <label><input data-enable-rule type="checkbox" checked> Enabled</label>
+          <button data-edit-rule type="button">Edit</button>
+        </div>
+      </div>
+      <fieldset data-rule-editor>
+        <legend>Alert rule</legend>
+        <label>Rule name <input data-rule="name" type="text" placeholder="Shipment status"></label>
+        <label>What to check
+          <select data-rule="type">
+            <option value="text">Text on the page</option>
+            <option value="field">Labeled field</option>
+            <option value="column">Table column</option>
+          </select>
+        </label>
+        <p class="condition-help" data-target-help></p>
+        <label>Section heading (optional) <input data-rule="scope" type="text"></label>
+        <p class="hint">Leave the heading blank to check the whole page. To check one section, enter the full text of a heading that appears only once.</p>
+        <label data-field>Field label or column name <input data-rule="field" type="text"></label>
+        <label>Condition
+          <select data-rule="operator">
+            <option value="contains">Contains</option>
+            <option value="disappears">Text disappears after being seen</option>
+            <option value="notContains">Does not contain</option>
+            <option value="equals">Equals</option>
+            <option value="notEquals">Does not equal</option>
+            <option value="changes">Changes from the previous check</option>
+          </select>
+        </label>
+        <p class="condition-help" data-condition-help></p>
+        <label data-expected>Comparison text <input data-rule="expected" type="text"></label>
+        <details data-filter>
+          <summary>Filter table rows (optional)</summary>
+          <label>Filter column <input data-rule="filterColumn" type="text"></label>
+          <label>Row condition
+            <select data-rule="filterOperator">
+              <option value="equals">Equals</option>
+              <option value="notEquals">Does not equal</option>
+            </select>
+          </label>
+          <p class="condition-help" data-row-help></p>
+          <label>Filter text <input data-rule="filterValue" type="text"></label>
+        </details>
+        <div class="actions">
+          <button class="primary" data-save-rule type="button">Save rule</button>
+          <button class="danger" data-remove-rule type="button">Remove rule</button>
+        </div>
+        <p data-rule-status role="status"></p>
+      </fieldset>
+    </div>
+  </template>
+</body>
+</html>

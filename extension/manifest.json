@@ -1,0 +1,22 @@
+{
+  "manifest_version": 2,
+  "name": "PageCue",
+  "version": "0.3.24",
+  "icons": { "48": "pagecue.svg", "96": "pagecue.svg" },
+  "description": "Check visible website content and notify when your rules match or values change.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "website-status-check@website-status-check.local",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    },
+    "gecko_android": { "strict_min_version": "142.0" }
+  },
+  "permissions": [
+    "alarms", "notifications", "storage", "webNavigation", "scripting"
+  ],
+  "optional_permissions": ["http://*/*", "https://*/*"],
+  "background": { "scripts": ["settings.js", "page-reader.js", "rule-state.js", "background.js"], "persistent": false },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "browser_action": { "default_icon": "pagecue.svg", "default_title": "PageCue — Check all websites now" }
+}

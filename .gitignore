@@ -1,0 +1,30 @@
+# Extension builds and local dependencies
+/artifacts/
+/web-ext-artifacts/
+*.zip
+*.xpi
+node_modules/
+*.log
+
+# Local Firefox test profiles and web-ext configuration
+/firefox-profile*/
+/web-ext-config.*
+/.web-ext-config.*
+
+# Local credentials and signing material
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Private project notes and editor settings
+/FEASIBILITY.md
+*.code-workspace
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
