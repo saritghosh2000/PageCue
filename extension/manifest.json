@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "PageCue",
-  "version": "0.3.24",
+  "version": "0.3.25",
   "icons": { "48": "pagecue.svg", "96": "pagecue.svg" },
   "description": "Check visible website content and notify when your rules match or values change.",
   "browser_specific_settings": {

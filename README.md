@@ -4,16 +4,15 @@ PageCue is a Firefox extension for websites you keep opening to see if something
 
 **Sign in to the website in Firefox first.** PageCue uses the session from your regular tabs in the same Firefox profile, so it has no login feature of its own. If the website signs you out, open it in Firefox and sign in again.
 
-## Try PageCue
+## Install PageCue
 
-- **Desktop Firefox 140 or later** — Download and extract the source or clone this repository. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select [extension/manifest.json](extension/manifest.json). Firefox removes temporary add-ons on restart.
-- **Firefox for Android 142 or later** — [Install a signed package](#install-on-the-phone) in regular Firefox or [test a development build in Firefox Nightly](testing.md#test-development-builds-in-firefox-nightly).
+[Install PageCue from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pagecue/) in Firefox 140 or later on desktop or Firefox 142 or later on Android. Install it on each device you want to use. Each installation has its own websites, rules and schedule.
 
-See the [testing guide](testing.md) to verify your first alert or troubleshoot a check.
+See the [testing guide](testing.md) to try a development build, verify your first alert or troubleshoot a check.
 
 ## Privacy
 
-PageCue stores your website URLs, rules, latest results and monitored values in your Firefox profile. It has no analytics or PageCue server. Each check loads the website in Firefox, so the site receives a visit with your existing session. Notifications can display text from signed-in pages, including on your lock screen.
+PageCue stores your website URLs, rules, check times, latest results and monitored values in your Firefox profile. It has no analytics or PageCue server. Each check loads the website in Firefox using your existing session. Notifications can display text from signed-in pages, including on your lock screen.
 
 When reporting an issue, remove private URLs, account details and monitored values from screenshots and logs.
 
@@ -61,40 +60,35 @@ Each website has its own schedule. PageCue starts with an empty list and request
 - A change alert shows the old and new field values or the first difference in a table column. PageCue uses a row label when available and falls back to the row number. It stores the latest monitored values and row labels locally in Firefox.
 - If a page is still loading, PageCue waits for that check to finish before starting another for the same website. A failed check, sign-in redirect, or unreadable target preserves the last successful reading.
 - PageCue opens up to three check tabs at a time. Other websites wait their turn. It samples late content for up to seven seconds after the page loads. A website can still update after that window.
-- PageCue uses Firefox’s scripting permission to read the sites you approve. If a page remains marked as busy or exceeds the scan limits, PageCue keeps the previous reading and shows the reason under **Testing**.
+- PageCue uses Firefox’s scripting permission to read the sites you approve. If a page remains marked as busy or exceeds the scan limits, PageCue keeps the previous reading and shows the reason under **Testing and activity**.
 - If a website has no rules, PageCue reports whether the page loaded. If all its rules are disabled, PageCue skips the page.
 
-## Install PageCue in regular Firefox for Android
+## Check the last visit in 0.3.25
 
-Install PageCue separately on your phone and sign in to each website there. Firefox Sync can bring over your saved logins. [Firefox Sync on Android](https://support.mozilla.org/en-US/kb/how-set-firefox-sync-firefox-android)
+Select a website under **Testing and activity** to see its latest scheduled and manual results, newest first. Running a manual test keeps the scheduled result visible.
 
-A permanent installation survives Firefox restarts and requires no USB debugging or Android Platform Tools. If you already have a Mozilla-signed `.xpi`, go straight to [Install on the phone](#install-on-the-phone).
+- **Started** shows when PageCue asked Firefox to open the page. Firefox may use cached content.
+- **Finished** shows when PageCue recorded the outcome. Both times use your device’s local time.
+- **Last interruption** appears if a check started and the session ended before PageCue saved a result. It doesn’t identify why the session ended.
 
-### Install on the phone
-
-1. Copy the signed `.xpi` to the phone's **Download** folder.
-2. In Firefox, open **Settings → About Firefox** and tap the Firefox logo five times quickly.
-3. Return to **Settings → Install Extension from File**. Select the `.xpi` from **Download** and tap **Add**. [Mozilla's Android install guide](https://extensionworkshop.com/documentation/publish/install-self-distributed/#install-add-on-from-file-on-android)
+The next check time is an estimate. Android can delay checks and PageCue cannot run while Firefox is stopped. When Firefox restarts, PageCue restores missing timers using the saved due times. If several checks were missed, it schedules one check for that website when Firefox resumes.
 
 ## Build the extension
 
-The [extension](extension/) folder contains the complete add-on. You can load it directly for desktop testing. To validate it and create an unsigned ZIP, run these commands from the repository root with Node.js and npm installed.
+The [extension](extension/) folder contains the complete add-on. You can load it directly for desktop testing. To run the tests, validate the extension and create an unsigned ZIP, run these commands from the repository root with Node.js 20 or later and npm installed.
 
 ```sh
+node --test
 npx web-ext@10.9.0 lint --source-dir extension
 npx web-ext@10.9.0 build --source-dir extension --artifacts-dir artifacts
 ```
 
 The ZIP appears in `artifacts/`. GitHub’s **Download ZIP** contains the whole repository. Only the build output has `manifest.json` at the root, as Firefox expects.
 
-### Sign a release for self-distribution
+## Support
 
-These steps are for maintainers submitting a new add-on. For an update to PageCue, use the existing submission and increase the version in [manifest.json](extension/manifest.json). If you publish a separate fork, give it a distinct add-on ID.
+If a problem persists after [troubleshooting](testing.md#troubleshoot-a-check), [open an issue](https://github.com/saritghosh2000/PageCue/issues). Include your Firefox and PageCue versions, operating system, and steps to reproduce the issue with a public example.
 
-1. Sign in with your Mozilla account and choose **Submit a New Add-on**. [Mozilla Add-ons Developer Hub](https://addons.mozilla.org/en-US/developers/)
-2. Choose **On your own** and click **Continue**. This keeps the add-on unlisted.
-3. Upload the ZIP from `artifacts/` as-is. Select **Firefox for Android** when asked about compatible platforms and finish the submission.
-4. When Mozilla emails you that signing is complete, open the version page from the email. Right-click the file link and choose **Save Link As** to download the signed `.xpi`. [Mozilla's submission guide](https://extensionworkshop.com/documentation/publish/submitting-an-add-on/#self-distribution)
+## License
 
-Mozilla says signing can take up to **24 hours**, or longer if the submission needs manual review. [Mozilla's signing timeline](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/#post-submission-review)
-
+PageCue is available under the [MIT License](LICENSE).

@@ -17,6 +17,10 @@ const editorTitle = document.querySelector("#editor-title");
 const saveButton = document.querySelector("#save");
 const checkSiteButton = document.querySelector("#check-site");
 const checkStatus = document.querySelector("#check-status");
+const checkResults = document.querySelector("#check-results");
+const nextCheck = document.querySelector("#next-check");
+const lastInterruption = document.querySelector("#last-interruption");
+const firefoxStart = document.querySelector("#firefox-start");
 const rulePanel = document.querySelector("#rule-panel");
 const rulePlaceholder = document.querySelector("#rule-placeholder");
 const ruleTitle = document.querySelector("#rule-title");
@@ -220,29 +224,84 @@ async function showResult(task) {
   }
 }
 
+function localTime(timestamp) {
+  return new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+}
+
+function checkLabel(trigger) {
+  if (trigger === "scheduled") return "Scheduled check";
+  if (trigger === "test" || trigger === "manual") return "Manual check";
+  return "Previous check";
+}
+
+function resultCard(entry) {
+  const card = document.createElement("div");
+  card.className = "result";
+  const heading = document.createElement("h3");
+  const times = document.createElement("p");
+  const detail = document.createElement("p");
+  heading.textContent = entry ? checkLabel(entry.trigger) : "Scheduled check";
+  if (!entry) {
+    times.textContent = "No scheduled result yet.";
+  } else {
+    if (entry.startedAt) {
+      times.textContent = `Started ${localTime(entry.startedAt)}\nFinished ${localTime(entry.time)}`;
+    } else {
+      // Builds before 0.3.25 recorded only the completion time.
+      times.textContent = `${entry.startedAt === null ? "No tab opened" : "Recorded"} · ${localTime(entry.time)}`;
+    }
+    detail.textContent = entry.result;
+  }
+  card.append(heading, times, detail);
+  return card;
+}
+
 async function renderCheckResults() {
   const update = ++resultUpdate;
   const id = testPicker.value;
+  if (checkResults.dataset.site !== id) {
+    checkResults.dataset.site = id;
+    checkResults.replaceChildren();
+    checkStatus.textContent = nextCheck.textContent = lastInterruption.textContent = firefoxStart.textContent = "";
+  }
   if (!id) {
     checkSiteButton.disabled = true;
     checkStatus.textContent = "Add a website to run a test.";
     return;
   }
   const url = testPicker.selectedOptions[0].dataset.url;
-  const key = `result:${id}`;
+  const keys = ["result", "scheduled", "pending", "interrupted", "schedule"].map((type) => `${type}:${id}`);
   try {
-    const [{ [key]: result }, { checks }] = await Promise.all([
-      browser.storage.local.get(key),
-      browser.storage.session.get({ checks: {} }),
+    const [data, { checks, firefoxStartedAt }, alarm] = await Promise.all([
+      browser.storage.local.get(keys),
+      browser.storage.session.get({ checks: {}, firefoxStartedAt: null }),
+      browser.alarms.get(`site:${id}`),
     ]);
     if (update !== resultUpdate) return;
 
-    const checking = checks[id]?.url === url;
-    checkSiteButton.disabled = startingCheck || checking;
-    if (checking) checkStatus.textContent = checks[id].queued ? "Waiting for a check tab…" : "Check in progress…";
-    else if (startingCheck) checkStatus.textContent = "Starting check…";
-    else checkStatus.textContent = result?.url === url ?
-      `${result.result} · ${new Date(result.time).toLocaleString()}` : "No result yet";
+    const record = (type) => {
+      const entry = data[`${type}:${id}`];
+      return entry?.url === url ? entry : null;
+    };
+    const current = checks[id]?.url === url ? checks[id] : record("pending");
+    checkSiteButton.disabled = startingCheck || Boolean(current);
+    if (current?.queued) checkStatus.textContent = `${checkLabel(current.trigger)} waiting for a check tab…`;
+    else if (current) checkStatus.textContent = current.startedAt ?
+      `${checkLabel(current.trigger)} in progress · Started ${localTime(current.startedAt)}` : "Check in progress…";
+    else checkStatus.textContent = startingCheck ? "Starting check…" : "";
+
+    const entries = [record("scheduled")];
+    const manual = record("result");
+    if (manual) entries.push(manual);
+    entries.sort((a, b) => (b?.time ?? 0) - (a?.time ?? 0));
+    checkResults.replaceChildren(...entries.map(resultCard));
+    const due = alarm?.scheduledTime > Date.now() ? alarm.scheduledTime : data[`schedule:${id}`]?.dueAt;
+    nextCheck.textContent = !alarm ? "No active timer" : due ?
+      `Next scheduled check · ${localTime(due)} (estimated)` : "";
+    const stopped = record("interrupted");
+    lastInterruption.textContent = stopped ?
+      `Last interruption · ${checkLabel(stopped.trigger)} started ${localTime(stopped.startedAt)}. No result was saved before the session ended.` : "";
+    firefoxStart.textContent = firefoxStartedAt ? `Firefox started · ${localTime(firefoxStartedAt)}` : "";
   } catch (error) {
     if (update !== resultUpdate) return;
     checkSiteButton.disabled = startingCheck;
@@ -377,9 +436,12 @@ checkSiteButton.addEventListener("click", async () => {
 });
 
 testPicker.addEventListener("change", renderCheckResults);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) renderCheckResults();
+});
 browser.storage.onChanged.addListener((changes, area) => {
-  if ((area === "session" && changes.checks) ||
-      (area === "local" && Object.hasOwn(changes, `result:${testPicker.value}`))) {
+  if ((area === "session" && (changes.checks || changes.firefoxStartedAt)) ||
+      (area === "local" && Object.keys(changes).some((key) => key.endsWith(`:${testPicker.value}`) && !key.startsWith("rule-state:")))) {
     renderCheckResults();
   }
 });

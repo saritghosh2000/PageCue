@@ -56,14 +56,17 @@
       </section>
     </section>
     <section class="panel" id="testing" aria-labelledby="testing-title" hidden>
-      <h2 id="testing-title">Testing</h2>
+      <h2 id="testing-title">Testing and activity</h2>
       <div class="control-row">
         <label>Website to test <select id="test-website" disabled></select></label>
         <button class="primary" id="check-site" type="button" disabled>Check selected website now</button>
       </div>
-      <div class="result">
-        <h3>Latest check result</h3>
-        <p id="check-status" role="status"></p>
+      <div class="activity" aria-live="polite">
+        <p id="check-status"></p>
+        <div id="check-results"></div>
+        <p id="next-check"></p>
+        <p id="last-interruption"></p>
+        <p id="firefox-start"></p>
       </div>
     </section>
   </main>

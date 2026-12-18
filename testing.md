@@ -2,6 +2,10 @@
 
 Use this guide to try PageCue on desktop Firefox or Android and verify that a rule sends the alert you expect. For everyday setup and permanent installation, see the [PageCue README](README.md).
 
+## Run the automated tests
+
+Run `node --test` from the repository root with Node.js 20 or later. The tests use a simulated clock and Firefox APIs to cover four-hour schedules, restarts and per-site activity. They run locally without contacting websites. Use the manual checks below to verify real notifications and Android background behavior.
+
 ## Load a temporary build on desktop Firefox
 
 1. Open `about:debugging#/runtime/this-firefox` in Firefox.
@@ -12,9 +16,9 @@ Use this guide to try PageCue on desktop Firefox or Android and verify that a ru
 ## Run a check
 
 1. Open the target page in a regular tab and sign in if needed. [Add the website](README.md#add-a-website) and [save an alert rule](README.md#configure-alert-rules). For a ten-second interval, leave **Minutes** blank and enter **10** in **Seconds**.
-2. Scroll to **Testing** below the website settings. Select the site in **Website to test**. This dropdown works independently of the website you’re editing.
+2. Scroll to **Testing and activity** below the website settings. Select the site in **Website to test**. This dropdown works independently of the website you’re editing.
 3. Click **Check selected website now**. PageCue opens the saved page and checks every enabled rule for that website.
-4. Read **Latest check result**. The result and timestamp update automatically. Manual and scheduled checks use the same saved readings.
+4. Read **Manual check**. The start time, finish time and result update automatically. **Scheduled check** keeps its own result. Both types of check still use the same saved readings for comparisons. Older results without a known start time appear as **Previous check**.
 
 ## Verify a rule
 
@@ -49,11 +53,15 @@ If the first check says **Waiting to see the text for the first time**, PageCue 
 - **Section heading not found** means PageCue couldn’t find that heading. Check the wording or clear **Section heading** to search the whole page.
 - **Target unavailable** can mean a label is ambiguous, the page is still loading, or the table layout is unsupported.
 - If the page redirects, open it in a regular tab, sign in and save the final URL. Allow PageCue access to the destination website.
-- **Notification requested** means Firefox accepted the request. If you see no banner, check the device’s notification settings for Firefox.
+- **Notification requested** means Firefox accepted the request. If you see no banner, check your device’s notification settings for Firefox. On Windows 11, press **Win + N** to check Notification Center and **Do not disturb**.
 
 ## Test on Firefox for Android
 
 Install PageCue separately in the Firefox app you’re testing. Sign in to the website in that app before running a check.
+
+### Install a signed build from a file
+
+For a normal installation, use [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pagecue/). To test a Mozilla-signed `.xpi` directly, copy it to the phone's **Download** folder. Open **Settings → About Firefox** and tap the Firefox logo five times quickly. Return to **Settings → Install Extension from File**, select the `.xpi` and tap **Add**. [Mozilla's Android install guide](https://extensionworkshop.com/documentation/publish/install-self-distributed/#install-add-on-from-file-on-android)
 
 ### Test development builds in Firefox Nightly
 
@@ -69,11 +77,13 @@ For each new test build, bump the version in `extension/manifest.json`, rebuild 
 ### Check background notifications
 
 1. Allow notifications for Firefox Nightly in Android settings. Set a short interval and choose a rule that currently matches.
-2. Keep Nightly on screen for two checks. Confirm that **Latest check result** updates and a notification appears.
-3. Switch apps or lock the phone for several intervals, then return to PageCue. A check time between leaving and returning confirms that a check ran in the background.
+2. Keep Nightly on screen for two checks. Confirm that **Scheduled check** updates. Run a manual test and verify that its result appears separately.
+3. Note the next scheduled time, lock the phone for several intervals and return to PageCue. A start time between leaving and returning confirms that a check started in the background. A start time just after you reopened Nightly may be a check that was overdue.
 4. If the time advances and PageCue reports **Notification requested**, check Android's notification settings for Nightly. If the time stops advancing, check the phone's battery settings.
 
 Android may delay checks even when Firefox appears in the recent-apps list. [Android background limits](https://developer.android.com/training/monitoring-device-state/doze-standby)
+
+If Nightly seems to restart, compare **Firefox started** with the scheduled result. **Last interruption** means a check began and PageCue found no saved outcome when it resumed. An interruption alone cannot identify a crash. Open `about:crashes` in Nightly and look for a report around that time. [Mozilla crash troubleshooting](https://support.mozilla.org/en-US/questions/1414793)
 
 On Honor phones, search Settings for **App launch**, select **Firefox Nightly**, turn off **Manage automatically**, and turn on **Run in background**. [Honor's background app guide](https://www.honor.com/uk/support/content/en-us00406916/)
 
