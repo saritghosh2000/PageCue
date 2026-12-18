@@ -13,10 +13,29 @@ function enqueue(task) {
   return result;
 }
 
-function scheduleSite(site) {
-  return browser.alarms.create(schedulePrefix + site.id, {
-    periodInMinutes: site.intervalSeconds / 60,
+function saveDueTime(site, dueAt) {
+  return browser.storage.local.set({
+    [`schedule:${site.id}`]: { dueAt, intervalSeconds: site.intervalSeconds },
   });
+}
+
+async function scheduleSite(site, saved) {
+  // Resume one overdue check, even if several periods passed while Firefox was closed.
+  const now = Date.now();
+  const dueAt = saved?.intervalSeconds === site.intervalSeconds && Number.isFinite(saved.dueAt)
+    ? Math.max(now + 1000, saved.dueAt) : now + site.intervalSeconds * 1000;
+  await browser.alarms.create(schedulePrefix + site.id, {
+    when: dueAt, periodInMinutes: site.intervalSeconds / 60,
+  });
+  await saveDueTime(site, dueAt);
+}
+
+function activityKeys(id) {
+  return ["scheduled", "result", "pending", "interrupted"].map((key) => `${key}:${id}`);
+}
+
+function removeSiteData(id) {
+  return browser.storage.local.remove([...activityKeys(id), `schedule:${id}`, `rule-state:${id}`]);
 }
 
 async function initializeSchedules() {
@@ -25,13 +44,26 @@ async function initializeSchedules() {
   if (!sites.some((site) => site.id === "google")) {
     await browser.alarms.clear(schedulePrefix + "google");
     await finishCheck("google", await getChecks());
-    await browser.storage.local.remove(["result:google", "rule-state:google"]);
+    await removeSiteData("google");
+  }
+  const checks = await getChecks();
+  const stored = await browser.storage.local.get(sites.flatMap(({ id }) => [`schedule:${id}`, `pending:${id}`]));
+  for (const { id } of sites) {
+    const visit = stored[`pending:${id}`];
+    // Session storage disappears on restart. A missing outcome cannot establish why Firefox stopped.
+    if (visit && !checks[id]) {
+      await browser.storage.local.set({ [`interrupted:${id}`]: visit, [`pending:${id}`]: null });
+    }
+    if (checks[id]?.deadline <= Date.now()) {
+      await finishCheck(id, checks, { result: "Page load timed out" });
+    }
   }
   await runWaitingChecks();
   for (const site of sites) {
-    if (!(await browser.alarms.get(schedulePrefix + site.id))) {
-      await scheduleSite(site);
-    }
+    const alarm = await browser.alarms.get(schedulePrefix + site.id);
+    const saved = stored[`schedule:${site.id}`];
+    if (!alarm) await scheduleSite(site, saved);
+    else if (!saved) await saveDueTime(site, alarm.scheduledTime);
   }
 }
 
@@ -40,8 +72,13 @@ async function getChecks() {
   return checks;
 }
 
-function recordResult(siteId, url, result) {
-  return browser.storage.local.set({ [`result:${siteId}`]: { url, result, time: Date.now() } });
+function recordResult(id, { url, trigger, startedAt }, result, updates = {}) {
+  const key = trigger === "scheduled" ? "scheduled" : "result";
+  return browser.storage.local.set({
+    ...updates,
+    [`pending:${id}`]: null,
+    [`${key}:${id}`]: { url, trigger, startedAt: startedAt ?? null, result, time: Date.now() },
+  });
 }
 
 // Keep a single waiting entry per site across background-page suspension.
@@ -61,7 +98,6 @@ async function runWaitingChecks() {
       if (await startCheck(site, check.trigger, checks)) running++;
     } catch (error) {
       console.error("PageCue", error);
-      await recordResult(id, site.url, "Firefox could not start the check");
     }
   }
 }
@@ -76,11 +112,11 @@ async function startCheck(site, trigger, currentChecks) {
   const configuredRules = site.rules ?? [];
   const rules = configuredRules.filter((rule) => rule.enabled !== false);
   if (configuredRules.length && !rules.length) {
-    await recordResult(site.id, site.url, "No enabled rules");
+    await recordResult(site.id, { url: site.url, trigger }, "No enabled rules");
     return false;
   }
   if (!(await browser.permissions.contains(sitePermission(site.url)))) {
-    await recordResult(site.id, site.url, "Site access is required");
+    await recordResult(site.id, { url: site.url, trigger }, "Site access is required");
     return false;
   }
 
@@ -91,21 +127,28 @@ async function startCheck(site, trigger, currentChecks) {
   }
 
   // Navigation callbacks join the queue after this task records the new tab.
-  const tab = await browser.tabs.create({ active: false, url: site.url });
+  const visit = { url: site.url, trigger, startedAt: Date.now() };
+  let tab;
+  try {
+    tab = await browser.tabs.create({ active: false, url: site.url });
+  } catch (error) {
+    await recordResult(site.id, { url: site.url, trigger }, "Firefox could not open the check tab");
+    throw error;
+  }
   try {
     checks[site.id] = {
       tabId: tab.id,
-      url: site.url,
+      ...visit,
       name: websiteName(site),
       rules,
       disabledRuleIds: configuredRules.filter((rule) => rule.enabled === false).map((rule) => rule.id),
-      trigger,
       deadline: Date.now() + checkTimeoutMs,
     };
+    await browser.storage.local.set({ [`pending:${site.id}`]: visit });
     await browser.storage.session.set({ checks });
     await browser.alarms.create(timeoutPrefix + site.id, { when: checks[site.id].deadline });
   } catch (error) {
-    await finishCheck(site.id, checks);
+    await finishCheck(site.id, checks, { result: "Firefox could not track the check tab" });
     throw error;
   }
   return true;
@@ -127,7 +170,8 @@ async function finishCheck(siteId, checks, { evaluations, result, closeTab = tru
     if (closeTab && !check.queued) await browser.tabs.remove(check.tabId).catch(() => {});
   }
   if (!evaluations) {
-    if (result) await recordResult(siteId, check.url, result);
+    if (result) await recordResult(siteId, check, result);
+    else await browser.storage.local.remove(`pending:${siteId}`);
     return;
   }
 
@@ -166,9 +210,8 @@ async function finishCheck(siteId, checks, { evaluations, result, closeTab = tru
   } else {
     summaries.push("No new notification");
   }
-  await browser.storage.local.set({
+  await recordResult(siteId, check, summaries.join(" · "), {
     [stateKey]: { url: check.url, states },
-    [`result:${siteId}`]: { url: check.url, result: summaries.join(" · "), time: Date.now() },
   });
 }
 
@@ -231,7 +274,7 @@ async function updateSite(message) {
     await browser.storage.local.set({ sites: sites.filter((site) => site.id !== previous.id) });
     await browser.alarms.clear(schedulePrefix + previous.id);
     await finishCheck(previous.id, await getChecks());
-    await browser.storage.local.remove([`result:${previous.id}`, `rule-state:${previous.id}`]);
+    await removeSiteData(previous.id);
     return;
   }
 
@@ -262,7 +305,7 @@ async function updateSite(message) {
     }
     await browser.storage.local.set(updates);
     await finishCheck(previous.id, await getChecks());
-    await browser.storage.local.remove(`result:${previous.id}`);
+    await browser.storage.local.remove(activityKeys(previous.id));
     return saved;
   }
 
@@ -276,7 +319,7 @@ async function updateSite(message) {
   await browser.storage.local.set({ sites: updated });
   if (previous) {
     await finishCheck(site.id, await getChecks());
-    if (previous.url !== site.url) await browser.storage.local.remove(`rule-state:${site.id}`);
+    if (previous.url !== site.url) await removeSiteData(site.id);
   }
   await scheduleSite(site);
   return site;
@@ -288,13 +331,15 @@ async function checkAllSites() {
       await startCheck(site, "manual");
     } catch (error) {
       console.error("PageCue", error);
-      await recordResult(site.id, site.url, "Firefox could not start the check");
     }
   }
 }
 
 browser.runtime.onInstalled.addListener(() => enqueue(initializeSchedules));
-browser.runtime.onStartup.addListener(() => enqueue(initializeSchedules));
+browser.runtime.onStartup.addListener(() => enqueue(async () => {
+  await browser.storage.session.set({ firefoxStartedAt: Date.now() });
+  await initializeSchedules();
+}));
 browser.runtime.onMessage.addListener((message, sender) => {
   if (sender.id !== browser.runtime.id || sender.url !== browser.runtime.getURL("options.html")) return;
   if (message?.type === "refreshSchedules") return enqueue(initializeSchedules);
@@ -309,7 +354,11 @@ browser.alarms.onAlarm.addListener(({ name }) => {
   if (kind === "site") {
     return enqueue(async () => {
       const site = (await getSites()).find((item) => item.id === siteId);
-      if (site) await startCheck(site, "scheduled");
+      if (!site) return;
+      const alarm = await browser.alarms.get(name);
+      const now = Date.now();
+      await saveDueTime(site, alarm?.scheduledTime > now ? alarm.scheduledTime : now + site.intervalSeconds * 1000);
+      await startCheck(site, "scheduled");
     });
   }
   if (kind === "timeout") {

@@ -116,9 +116,13 @@ legend { padding: 0; }
 .condition-help { margin-top: .5rem; border-inline-start: 3px solid var(--accent); }
 summary { color: var(--accent); display: list-item; }
 details > label { margin-top: .8rem; }
-.result h3 { font-size: .88rem; margin-bottom: .25rem; }
-.result { background: var(--tint); }
-.result p { color: var(--text); }
+.activity, #check-results { display: grid; gap: .65rem; }
+.result h3 { font-size: .94rem; margin-bottom: .25rem; }
+.result:first-child { background: var(--tint); }
+.result p { white-space: pre-line; font-variant-numeric: tabular-nums; }
+.result p + p { color: var(--text); margin-top: .4rem; }
+#check-status, #next-check { font-weight: 600; color: var(--accent); }
+#last-interruption { color: var(--danger); }
 #status, [data-rule-status] { font-weight: 500; }
 
 @media (max-width: 35rem) {
